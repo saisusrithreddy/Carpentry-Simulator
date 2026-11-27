@@ -1,0 +1,1955 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Virtual Carpentry Workshop — Trade Practice Simulator</title>
+<style>
+  :root {
+    --bg: #f4efe6;
+    --surface: #ffffff;
+    --surface-warm: #fbf8f2;
+    --wood-dark: #4a2e1b;
+    --wood-mid: #8b5a2b;
+    --wood-light: #d9a773;
+    --accent: #c86428;
+    --accent-hover: #a84f1b;
+    --slate: #1f2937;
+    --muted: #64748b;
+    --border: #e2d8c8;
+    --ok: #15803d;
+    --ok-bg: #dcfce7;
+    --warn: #b91c1c;
+    --warn-bg: #fee2e2;
+    --info: #1d4ed8;
+    --info-bg: #dbeafe;
+    --radius: 12px;
+    --shadow: 0 6px 20px rgba(74, 46, 27, 0.08);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    background: var(--bg);
+    color: var(--slate);
+    line-height: 1.5;
+    min-height: 100vh;
+  }
+
+  /* Header & Stepper */
+  .topbar {
+    background: linear-gradient(135deg, #3b2314 0%, #5c3820 100%);
+    color: #fff;
+    padding: 14px 24px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+    box-shadow: 0 3px 12px rgba(0,0,0,0.18);
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .brand-icon {
+    width: 40px;
+    height: 40px;
+    border-radius: 10px;
+    background: rgba(255,255,255,0.14);
+    display: grid;
+    place-items: center;
+    font-size: 20px;
+  }
+  .brand h1 { font-size: 1.15rem; font-weight: 700; letter-spacing: 0.2px; }
+  .brand p { font-size: 0.8rem; color: #e7d5c0; }
+
+  .top-controls {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .pill-btn {
+    background: rgba(255,255,255,0.14);
+    color: #fff;
+    border: 1px solid rgba(255,255,255,0.25);
+    padding: 6px 12px;
+    border-radius: 999px;
+    font-size: 0.82rem;
+    cursor: pointer;
+    transition: 0.2s;
+  }
+  .pill-btn:hover { background: rgba(255,255,255,0.24); }
+
+  .stepper-wrap {
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    padding: 12px 20px;
+    overflow-x: auto;
+  }
+  .stepper {
+    max-width: 1040px;
+    margin: 0 auto;
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    min-width: 640px;
+  }
+  .step-item {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 10px;
+    border-radius: 10px;
+    font-size: 0.83rem;
+    font-weight: 600;
+    color: var(--muted);
+    background: transparent;
+    border: 1px solid transparent;
+    transition: 0.2s;
+  }
+  .step-num {
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    background: #e5ded2;
+    color: var(--wood-dark);
+    display: grid;
+    place-items: center;
+    font-size: 0.78rem;
+    flex-shrink: 0;
+  }
+  .step-item.active {
+    background: #fff5ec;
+    border-color: #f3c8a4;
+    color: var(--wood-dark);
+  }
+  .step-item.active .step-num {
+    background: var(--accent);
+    color: #fff;
+  }
+  .step-item.done { color: var(--ok); }
+  .step-item.done .step-num { background: var(--ok); color: #fff; }
+
+  /* Main Container */
+  .container {
+    max-width: 1040px;
+    margin: 24px auto 48px;
+    padding: 0 18px;
+  }
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 26px;
+    box-shadow: var(--shadow);
+  }
+  .stage { display: none; }
+  .stage.active { display: block; animation: fadeIn 0.25s ease; }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+
+  .stage-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 16px;
+    flex-wrap: wrap;
+    margin-bottom: 20px;
+    padding-bottom: 14px;
+    border-bottom: 1px solid var(--border);
+  }
+  .stage-header h2 { font-size: 1.4rem; color: var(--wood-dark); }
+  .stage-header p { color: var(--muted); font-size: 0.93rem; margin-top: 4px; }
+
+  /* Buttons */
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 10px 18px;
+    border-radius: 9px;
+    border: none;
+    font-size: 0.92rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: 0.18s;
+  }
+  .btn-primary { background: var(--accent); color: #fff; }
+  .btn-primary:hover:not(:disabled) { background: var(--accent-hover); transform: translateY(-1px); }
+  .btn-secondary { background: #ede6da; color: var(--wood-dark); }
+  .btn-secondary:hover:not(:disabled) { background: #e2d7c5; }
+  .btn-success { background: var(--ok); color: #fff; }
+  .btn-success:hover:not(:disabled) { background: #166534; }
+  .btn:disabled { opacity: 0.48; cursor: not-allowed; }
+
+  .actions-bar {
+    margin-top: 24px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+
+  /* Forms */
+  .form-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    gap: 16px;
+  }
+  .field label {
+    display: block;
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: var(--wood-dark);
+    margin-bottom: 6px;
+  }
+  .field input, .field select {
+    width: 100%;
+    padding: 10px 12px;
+    border: 1.5px solid var(--border);
+    border-radius: 8px;
+    font-size: 0.94rem;
+    background: var(--surface-warm);
+    color: var(--slate);
+    transition: 0.18s;
+  }
+  .field input:focus, .field select:focus {
+    outline: none;
+    border-color: var(--accent);
+    background: #fff;
+  }
+
+  /* Alerts & Badges */
+  .alert {
+    padding: 12px 15px;
+    border-radius: 9px;
+    font-size: 0.9rem;
+    margin-top: 14px;
+    display: none;
+  }
+  .alert.show { display: block; }
+  .alert.ok { background: var(--ok-bg); color: var(--ok); border: 1px solid #86efac; }
+  .alert.warn { background: var(--warn-bg); color: var(--warn); border: 1px solid #fca5a5; }
+  .alert.info { background: var(--info-bg); color: var(--info); border: 1px solid #93c5fd; }
+
+  .badge {
+    display: inline-block;
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-size: 0.78rem;
+    font-weight: 700;
+    background: #f3e8d8;
+    color: var(--wood-dark);
+  }
+
+  /* PPE Grid */
+  .ppe-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 14px;
+  }
+  .ppe-card {
+    border: 2px solid var(--border);
+    border-radius: 11px;
+    padding: 16px;
+    background: var(--surface-warm);
+    cursor: pointer;
+    transition: 0.18s;
+    user-select: none;
+    position: relative;
+  }
+  .ppe-card:hover { border-color: var(--wood-light); transform: translateY(-2px); }
+  .ppe-card.selected {
+    border-color: var(--accent);
+    background: #fff5ec;
+    box-shadow: 0 4px 12px rgba(200, 100, 40, 0.14);
+  }
+  .ppe-icon { font-size: 2rem; margin-bottom: 8px; }
+  .ppe-card h3 { font-size: 1rem; color: var(--wood-dark); }
+  .ppe-card p { font-size: 0.83rem; color: var(--muted); margin-top: 4px; }
+  .ppe-check {
+    position: absolute;
+    top: 12px;
+    right: 12px;
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    border: 2px solid #cbd5e1;
+    display: grid;
+    place-items: center;
+    font-size: 0.78rem;
+    color: #fff;
+  }
+  .ppe-card.selected .ppe-check { background: var(--accent); border-color: var(--accent); }
+
+  /* Tool Rack */
+  .tool-layout {
+    display: grid;
+    grid-template-columns: 1.15fr 1fr;
+    gap: 20px;
+  }
+  @media (max-width: 780px) { .tool-layout { grid-template-columns: 1fr; } }
+
+  .tool-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 12px;
+  }
+  .tool-card {
+    border: 2px solid var(--border);
+    border-radius: 10px;
+    padding: 12px;
+    background: var(--surface-warm);
+    cursor: pointer;
+    text-align: center;
+    transition: 0.18s;
+    position: relative;
+  }
+  .tool-card:hover { border-color: var(--wood-mid); }
+  .tool-card.active { border-color: var(--accent); background: #fff5ec; }
+  .tool-card.inspected::after {
+    content: "✓";
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: var(--ok);
+    color: #fff;
+    font-size: 0.72rem;
+    display: grid;
+    place-items: center;
+    font-weight: 700;
+  }
+  .tool-svg { width: 88px; height: 54px; margin: 0 auto 6px; display: block; }
+  .tool-card span { font-size: 0.86rem; font-weight: 700; color: var(--wood-dark); display: block; }
+
+  .tool-detail {
+    background: var(--surface-warm);
+    border: 1.5px solid var(--border);
+    border-radius: 12px;
+    padding: 20px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+  }
+  .tool-detail h3 { color: var(--wood-dark); font-size: 1.18rem; margin-bottom: 10px; }
+  .tool-detail .meta-row { margin-bottom: 10px; font-size: 0.9rem; }
+  .tool-detail .meta-row strong { color: var(--wood-dark); }
+  .safety-callout {
+    background: #fef3c7;
+    border-left: 4px solid #d97706;
+    padding: 10px 12px;
+    border-radius: 6px;
+    font-size: 0.86rem;
+    color: #78350f;
+    margin-top: 8px;
+  }
+
+  /* Interactive Workbench */
+  .sim-status-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    background: #2c1e15;
+    color: #f8efe4;
+    padding: 12px 16px;
+    border-radius: 10px 10px 0 0;
+  }
+  .sim-step-pill {
+    background: var(--accent);
+    color: #fff;
+    padding: 4px 10px;
+    border-radius: 6px;
+    font-size: 0.8rem;
+    font-weight: 700;
+  }
+  .sim-instruction { font-size: 0.92rem; flex: 1; min-width: 240px; }
+
+  .sim-toolbar {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    padding: 10px 14px;
+    background: #ede6da;
+    border-left: 1px solid var(--border);
+    border-right: 1px solid var(--border);
+    align-items: center;
+  }
+  .sim-tool-btn {
+    padding: 8px 12px;
+    border-radius: 8px;
+    border: 1.5px solid #cbbba4;
+    background: #fff;
+    color: var(--wood-dark);
+    font-size: 0.84rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: 0.15s;
+  }
+  .sim-tool-btn:hover { background: #fdf7ef; }
+  .sim-tool-btn.active {
+    background: var(--accent);
+    color: #fff;
+    border-color: var(--accent);
+  }
+  .sim-tool-btn.vice-on {
+    background: var(--ok);
+    color: #fff;
+    border-color: var(--ok);
+  }
+
+  .canvas-wrap {
+    position: relative;
+    background: #3d2b1f;
+    border: 1px solid var(--border);
+    border-top: none;
+    border-radius: 0 0 10px 10px;
+    overflow: hidden;
+  }
+  #benchCanvas {
+    width: 100%;
+    height: auto;
+    display: block;
+    touch-action: none;
+    cursor: crosshair;
+  }
+  .sim-toast {
+    position: absolute;
+    top: 14px;
+    left: 50%;
+    transform: translateX(-50%);
+    padding: 9px 16px;
+    border-radius: 8px;
+    font-size: 0.86rem;
+    font-weight: 700;
+    color: #fff;
+    background: rgba(185, 28, 28, 0.95);
+    box-shadow: 0 6px 18px rgba(0,0,0,0.3);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.25s;
+    text-align: center;
+    max-width: 90%;
+  }
+  .sim-toast.ok { background: rgba(21, 128, 61, 0.95); }
+  .sim-toast.show { opacity: 1; }
+
+  .sim-footer {
+    margin-top: 14px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    flex-wrap: wrap;
+  }
+  .progress-wrap { flex: 1; min-width: 220px; }
+  .progress-label { font-size: 0.82rem; font-weight: 700; color: var(--wood-dark); margin-bottom: 5px; display: flex; justify-content: space-between; }
+  .progress-track { height: 10px; background: #e5ded2; border-radius: 999px; overflow: hidden; }
+  .progress-fill { height: 100%; background: var(--ok); width: 0%; transition: width 0.25s; }
+
+  /* Quiz */
+  .quiz-q {
+    background: var(--surface-warm);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 16px;
+    margin-bottom: 14px;
+  }
+  .quiz-q h4 { font-size: 0.97rem; color: var(--wood-dark); margin-bottom: 10px; }
+  .quiz-opt {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 10px;
+    border-radius: 7px;
+    cursor: pointer;
+    font-size: 0.9rem;
+    margin-bottom: 4px;
+  }
+  .quiz-opt:hover { background: #f2eadf; }
+  .quiz-fb { font-size: 0.84rem; margin-top: 8px; font-weight: 600; display: none; }
+  .quiz-fb.show { display: block; }
+
+  /* Report Sheet */
+  .report-sheet {
+    background: #fff;
+    border: 2px solid #2c1e15;
+    border-radius: 8px;
+    padding: 28px;
+    color: #111827;
+  }
+  .report-head {
+    text-align: center;
+    border-bottom: 2px solid #2c1e15;
+    padding-bottom: 14px;
+    margin-bottom: 18px;
+  }
+  .report-head h2 { font-size: 1.35rem; text-transform: uppercase; letter-spacing: 0.6px; color: #111827; }
+  .report-head p { font-size: 0.9rem; color: #4b5563; margin-top: 3px; }
+
+  .report-meta {
+    width: 100%;
+    border-collapse: collapse;
+    margin-bottom: 18px;
+    font-size: 0.88rem;
+  }
+  .report-meta td, .report-meta th {
+    border: 1px solid #cbd5e1;
+    padding: 8px 10px;
+    text-align: left;
+  }
+  .report-meta th { background: #f8f5f0; width: 18%; color: #374151; }
+
+  .report-sec { margin-bottom: 16px; }
+  .report-sec h3 {
+    font-size: 0.98rem;
+    color: #2c1e15;
+    border-bottom: 1px solid #d1d5db;
+    padding-bottom: 4px;
+    margin-bottom: 8px;
+    text-transform: uppercase;
+  }
+  .report-sec p, .report-sec li { font-size: 0.89rem; color: #1f2937; }
+  .report-sec ul, .report-sec ol { padding-left: 20px; }
+  .report-sec li { margin-bottom: 4px; }
+
+  .metrics-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 10px;
+    margin-top: 8px;
+  }
+  .metric-box {
+    border: 1px solid #cbd5e1;
+    border-radius: 6px;
+    padding: 10px;
+    text-align: center;
+    background: #fcfaf7;
+  }
+  .metric-box .val { font-size: 1.2rem; font-weight: 800; color: var(--wood-dark); }
+  .metric-box .lbl { font-size: 0.76rem; color: #4b5563; text-transform: uppercase; margin-top: 2px; }
+
+  .diagram-box {
+    border: 1px solid #cbd5e1;
+    border-radius: 6px;
+    padding: 12px;
+    text-align: center;
+    background: #fff;
+  }
+  .sig-row {
+    display: flex;
+    justify-content: space-between;
+    margin-top: 38px;
+    padding-top: 10px;
+    gap: 24px;
+  }
+  .sig-box {
+    flex: 1;
+    max-width: 240px;
+    text-align: center;
+    border-top: 1px solid #374151;
+    padding-top: 6px;
+    font-size: 0.85rem;
+    font-weight: 600;
+  }
+
+  /* Print Rules */
+  @media print {
+    body { background: #fff; }
+    .topbar, .stepper-wrap, .no-print { display: none !important; }
+    .container { margin: 0; padding: 0; max-width: 100%; }
+    .card { border: none; box-shadow: none; padding: 0; }
+    .report-sheet { border: 1.5px solid #000; padding: 18px; }
+  }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">
+    <div class="brand-icon" aria-hidden="true">🪚</div>
+    <div>
+      <h1>Virtual Carpentry Workshop</h1>
+      <p>Interactive Trade Practice, Tool Handling &amp; Lab Report Generator</p>
+    </div>
+  </div>
+  <div class="top-controls">
+    <button id="soundToggle" class="pill-btn" type="button">🔊 Sound: ON</button>
+    <button id="resetAllBtn" class="pill-btn" type="button">↺ Reset Lab</button>
+  </div>
+</header>
+
+<nav class="stepper-wrap" aria-label="Workshop Steps">
+  <div class="stepper" id="stepper">
+    <div class="step-item active" data-step="0"><span class="step-num">1</span> Student Details</div>
+    <div class="step-item" data-step="1"><span class="step-num">2</span> Safety &amp; PPE</div>
+    <div class="step-item" data-step="2"><span class="step-num">3</span> Tool Rack</div>
+    <div class="step-item" data-step="3"><span class="step-num">4</span> Workbench Sim</div>
+    <div class="step-item" data-step="4"><span class="step-num">5</span> Viva Check</div>
+    <div class="step-item" data-step="5"><span class="step-num">6</span> Lab Report</div>
+  </div>
+</nav>
+
+<main class="container">
+  <div class="card">
+
+    <!-- STAGE 0: STUDENT DETAILS -->
+    <section class="stage active" id="stage-0">
+      <div class="stage-header">
+        <div>
+          <h2>Step 1: Student &amp; Experiment Details</h2>
+          <p>Enter your details below. These will populate your official Carpentry Workshop Report at the end.</p>
+        </div>
+        <button type="button" class="btn btn-secondary" id="fillDemoBtn">Fill Sample Student</button>
+      </div>
+
+      <form id="studentForm" novalidate>
+        <div class="form-grid">
+          <div class="field">
+            <label for="stName">Student Full Name *</label>
+            <input type="text" id="stName" placeholder="e.g., Aarav Sharma" required />
+          </div>
+          <div class="field">
+            <label for="stReg">Register / Roll Number *</label>
+            <input type="text" id="stReg" placeholder="e.g., 26ME042" required />
+          </div>
+          <div class="field">
+            <label for="stDept">Department / Trade *</label>
+            <input type="text" id="stDept" placeholder="e.g., Mechanical Engineering / ITI Carpentry" required />
+          </div>
+          <div class="field">
+            <label for="stBatch">Batch / Section</label>
+            <input type="text" id="stBatch" placeholder="e.g., Batch B1" />
+          </div>
+          <div class="field">
+            <label for="stDate">Date of Experiment *</label>
+            <input type="date" id="stDate" required />
+          </div>
+          <div class="field">
+            <label for="stJoint">Workshop Job Title</label>
+            <select id="stJoint">
+              <option value="T-Halving Joint (150 × 50 × 30 mm)">T-Halving Joint (150 × 50 × 30 mm)</option>
+              <option value="Cross-Lap Joint Practice (T-Section)">Cross-Lap Joint Practice (T-Section)</option>
+            </select>
+          </div>
+        </div>
+        <div id="formAlert" class="alert warn">Please fill in your Name, Register Number, Department, and Date to begin.</div>
+
+        <div class="actions-bar">
+          <span class="badge">⏱ Estimated Time: 5–7 Minutes</span>
+          <button type="submit" class="btn btn-primary">Enter Safety Locker →</button>
+        </div>
+      </form>
+    </section>
+
+    <!-- STAGE 1: SAFETY & PPE -->
+    <section class="stage" id="stage-1">
+      <div class="stage-header">
+        <div>
+          <h2>Step 2: Workshop Safety &amp; PPE Check</h2>
+          <p>Select ONLY the required Personal Protective Equipment (PPE) and safe attire before touching any tools.</p>
+        </div>
+        <span class="badge" id="ppeBadge">Select Safe Gear</span>
+      </div>
+
+      <div class="ppe-grid" id="ppeGrid"></div>
+      <div id="ppeAlert" class="alert"></div>
+
+      <div class="actions-bar">
+        <button type="button" class="btn btn-secondary" onclick="goStage(0)">← Back</button>
+        <div style="display:flex; gap:10px; flex-wrap:wrap;">
+          <button type="button" class="btn btn-primary" id="verifyPpeBtn">Verify Safety Readiness</button>
+          <button type="button" class="btn btn-success" id="toToolsBtn" disabled onclick="goStage(2)">Proceed to Tool Rack →</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- STAGE 2: TOOL RACK -->
+    <section class="stage" id="stage-2">
+      <div class="stage-header">
+        <div>
+          <h2>Step 3: Carpentry Tool Familiarization</h2>
+          <p>Click each tool on the rack to learn its exact function, proper grip, and safety rule before starting the job.</p>
+        </div>
+        <span class="badge" id="toolCountBadge">Inspected: 0 / 6</span>
+      </div>
+
+      <div class="tool-layout">
+        <div class="tool-grid" id="toolGrid"></div>
+        <div class="tool-detail" id="toolDetail">
+          <h3>Select a tool to inspect</h3>
+          <p style="color:var(--muted); font-size:0.92rem;">Inspect all 6 core carpentry tools to unlock the interactive workbench.</p>
+        </div>
+      </div>
+
+      <div class="actions-bar">
+        <button type="button" class="btn btn-secondary" onclick="goStage(1)">← Back</button>
+        <button type="button" class="btn btn-success" id="toWorkbenchBtn" disabled onclick="startWorkbench()">Open Interactive Workbench →</button>
+      </div>
+    </section>
+
+    <!-- STAGE 3: INTERACTIVE WORKBENCH -->
+    <section class="stage" id="stage-3">
+      <div class="stage-header" style="margin-bottom:14px;">
+        <div>
+          <h2>Step 4: Interactive Carpentry Workbench</h2>
+          <p>Follow the live instructions to plane, mark, clamp, saw, chisel, and assemble your wooden T-Halving Joint.</p>
+        </div>
+        <span class="badge" id="safetyWarnBadge">Safety Warnings: 0</span>
+      </div>
+
+      <div class="sim-status-bar">
+        <span class="sim-step-pill" id="simPhaseTag">Operation 1 / 5</span>
+        <div class="sim-instruction" id="simInstruction">Select the Jack Plane and drag left-to-right across the timber to plane the rough surface smooth.</div>
+      </div>
+
+      <div class="sim-toolbar" id="simToolbar">
+        <button type="button" class="sim-tool-btn active" data-tool="plane">🪵 Jack Plane</button>
+        <button type="button" class="sim-tool-btn" data-tool="mark">📐 Try Square &amp; Gauge</button>
+        <button type="button" class="sim-tool-btn" id="viceToggleBtn">🗜️ Bench Vice: OPEN</button>
+        <button type="button" class="sim-tool-btn" data-tool="saw">🪚 Tenon Saw</button>
+        <button type="button" class="sim-tool-btn" data-tool="chisel">🔨 Chisel &amp; Mallet</button>
+        <button type="button" class="sim-tool-btn" data-tool="assemble">🧩 Assemble &amp; Check 90°</button>
+      </div>
+
+      <div class="canvas-wrap">
+        <canvas id="benchCanvas" width="820" height="400"></canvas>
+        <div class="sim-toast" id="simToast"></div>
+      </div>
+
+      <div class="sim-footer">
+        <div class="progress-wrap">
+          <div class="progress-label">
+            <span id="simTaskLabel">Planing Surface Smoothness</span>
+            <span id="simPctText">0%</span>
+          </div>
+          <div class="progress-track"><div class="progress-fill" id="simProgressFill"></div></div>
+        </div>
+        <div style="display:flex; gap:10px; flex-wrap:wrap;">
+          <button type="button" class="btn btn-secondary" id="assistActionBtn" title="Helpful for trackpad users">⚡ Guided Stroke</button>
+          <button type="button" class="btn btn-success" id="toQuizBtn" disabled onclick="goStage(4)">Proceed to Viva Check →</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- STAGE 4: VIVA CHECK -->
+    <section class="stage" id="stage-4">
+      <div class="stage-header">
+        <div>
+          <h2>Step 5: Workshop Safety &amp; Tool Viva</h2>
+          <p>Answer these 4 practical questions to complete your evaluation and unlock your experiment report.</p>
+        </div>
+        <span class="badge" id="quizBadge">4 Questions</span>
+      </div>
+
+      <div id="quizContainer"></div>
+      <div id="quizAlert" class="alert"></div>
+
+      <div class="actions-bar">
+        <button type="button" class="btn btn-secondary" onclick="goStage(3)">← Back to Workbench</button>
+        <div style="display:flex; gap:10px; flex-wrap:wrap;">
+          <button type="button" class="btn btn-primary" id="submitQuizBtn">Submit Viva Answers</button>
+          <button type="button" class="btn btn-success" id="toReportBtn" disabled onclick="buildAndShowReport()">Generate Lab Report →</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- STAGE 5: EXPERIMENT REPORT -->
+    <section class="stage" id="stage-5">
+      <div class="stage-header no-print">
+        <div>
+          <h2>Step 6: Official Carpentry Experiment Report</h2>
+          <p>Review your performance summary below. Print or save as PDF for lab submission.</p>
+        </div>
+        <div style="display:flex; gap:10px; flex-wrap:wrap;">
+          <button type="button" class="btn btn-primary" onclick="window.print()">🖨️ Print / Save PDF</button>
+          <button type="button" class="btn btn-secondary" id="downloadReportBtn">⬇ Download HTML Report</button>
+        </div>
+      </div>
+
+      <div class="report-sheet" id="reportSheet"></div>
+
+      <div class="actions-bar no-print">
+        <button type="button" class="btn btn-secondary" onclick="goStage(4)">← Back to Viva</button>
+        <button type="button" class="btn btn-primary" onclick="resetEverything()">Start New Student Session</button>
+      </div>
+    </section>
+
+  </div>
+</main>
+
+<script>
+/* =========================
+   DATA & INITIAL STATE
+========================= */
+const PPE_ITEMS = [
+  { id: "goggles", icon: "🥽", name: "Safety Goggles", desc: "Protects eyes from flying wood chips and fine sawdust.", safe: true },
+  { id: "apron", icon: "🦺", name: "Workshop Apron / Fitted Coat", desc: "Protects clothes and stays close to the body without dangling.", safe: true },
+  { id: "shoes", icon: "🥾", name: "Closed-Toe Leather Shoes", desc: "Shields feet from dropped chisels, mallets, or heavy timber.", safe: true },
+  { id: "sleeves", icon: "💪", name: "Rolled Sleeves & Tied Hair", desc: "Prevents clothing or hair from snagging on saws and vices.", safe: true },
+  { id: "scarf", icon: "🧣", name: "Loose Scarf / Dangling Tie", desc: "Fashion accessory worn around the neck.", safe: false },
+  { id: "sandals", icon: "🩴", name: "Open-Toe Flip-Flops", desc: "Casual open footwear with exposed toes.", safe: false }
+];
+
+const TOOLS_DATA = [
+  {
+    id: "plane",
+    name: "Jack Plane",
+    category: "Planing Tool",
+    use: "Trues rough timber surfaces to uniform thickness and smooth finish.",
+    handling: "Hold the rear handle with your dominant hand and front knob with the other. Apply steady downward pressure on the forward push stroke; lift slightly on the return.",
+    safety: "Always rest the plane on its side when not in use so the sharp blade does not get damaged or cut your hand.",
+    svg: `<svg class="tool-svg" viewBox="0 0 120 65"><rect x="12" y="34" width="96" height="16" rx="3" fill="#8b5a2b" stroke="#4a2e1b" stroke-width="2"/><polygon points="56,34 72,10 80,14 66,34" fill="#94a3b8" stroke="#334155" stroke-width="1.5"/><path d="M22,34 Q18,14 34,16 Q40,18 36,34 Z" fill="#5c3820"/><circle cx="94" cy="26" r="7" fill="#5c3820"/></svg>`
+  },
+  {
+    id: "trysquare",
+    name: "Try Square",
+    category: "Measuring & Marking",
+    use: "Checks 90° squareness of timber edges, flatness of surfaces, and guides straight pencil lines.",
+    handling: "Press the heavy stock tightly against the reference edge of the wood before scribing along the steel blade.",
+    safety: "Never use a try square as a hammer or pry tool; knocking it out of alignment destroys its 90° accuracy.",
+    svg: `<svg class="tool-svg" viewBox="0 0 120 65"><rect x="18" y="12" width="16" height="44" rx="2" fill="#5c3820" stroke="#2c1e15" stroke-width="2"/><rect x="34" y="14" width="72" height="12" fill="#cbd5e1" stroke="#475569" stroke-width="1.5"/><line x1="46" y1="14" x2="46" y2="20" stroke="#475569"/><line x1="60" y1="14" x2="60" y2="21" stroke="#475569"/><line x1="74" y1="14" x2="74" y2="20" stroke="#475569"/><line x1="88" y1="14" x2="88" y2="21" stroke="#475569"/></svg>`
+  },
+  {
+    id: "gauge",
+    name: "Marking Gauge",
+    category: "Marking Tool",
+    use: "Scribes a precise line parallel to a reference face (such as the 15 mm half-depth line for joints).",
+    handling: "Set the distance from the fence to the steel spur using a steel rule, lock the thumbscrew, and push smoothly along the grain.",
+    safety: "Keep the steel marking spur pointing away from fingers when adjusting the sliding stock.",
+    svg: `<svg class="tool-svg" viewBox="0 0 120 65"><rect x="14" y="28" width="94" height="10" rx="2" fill="#d9a773" stroke="#5c3820" stroke-width="1.8"/><rect x="40" y="14" width="22" height="38" rx="3" fill="#8b5a2b" stroke="#4a2e1b" stroke-width="2"/><circle cx="51" cy="12" r="5" fill="#d97706"/><line x1="98" y1="38" x2="98" y2="48" stroke="#334155" stroke-width="2.5"/></svg>`
+  },
+  {
+    id: "vice",
+    name: "Carpentry Bench Vice",
+    category: "Work-Holding Tool",
+    use: "Clamps the timber workpiece rigidly to the workbench during sawing, planing, and chiseling.",
+    handling: "Position the wood cleanly between the jaws and turn the handle clockwise until snug—do not over-crush softwood.",
+    safety: "NEVER hold wood with your bare hand while sawing or chiseling. Always clamp it in the vice first.",
+    svg: `<svg class="tool-svg" viewBox="0 0 120 65"><rect x="20" y="20" width="24" height="34" rx="3" fill="#475569" stroke="#1e293b" stroke-width="2"/><rect x="66" y="20" width="24" height="34" rx="3" fill="#475569" stroke="#1e293b" stroke-width="2"/><rect x="44" y="24" width="22" height="22" fill="#d9a773" stroke="#5c3820" stroke-width="1.5"/><rect x="8" y="34" width="104" height="6" rx="2" fill="#94a3b8"/><circle cx="108" cy="37" r="6" fill="#334155"/></svg>`
+  },
+  {
+    id: "saw",
+    name: "Tenon Saw (Back Saw)",
+    category: "Cutting Tool",
+    use: "Makes fine, accurate, straight cuts for shoulder lines in wooden joints. The brass/steel spine keeps the blade rigid.",
+    handling: "Start with two gentle pull strokes guided by your thumb knuckle (high above teeth), then use full, smooth strokes without forcing.",
+    safety: "Keep your free hand well clear of the cutting path and ensure the workpiece is clamped securely.",
+    svg: `<svg class="tool-svg" viewBox="0 0 120 65"><rect x="34" y="16" width="76" height="6" fill="#b45309"/><polygon points="34,22 110,22 110,44 34,44" fill="#cbd5e1" stroke="#475569" stroke-width="1.2"/><path d="M12,18 L34,18 L34,48 L22,52 L10,36 Z" fill="#8b5a2b" stroke="#4a2e1b" stroke-width="2"/><circle cx="23" cy="33" r="5" fill="#fbf8f2"/></svg>`
+  },
+  {
+    id: "chisel",
+    name: "Firmer Chisel & Mallet",
+    category: "Paring & Removal Tool",
+    use: "Removes waste timber between saw kerfs to create flat, clean recesses for joints.",
+    handling: "Hold the chisel bevel-down for paring and tap gently with a wooden mallet—never strike a wood-handled chisel with a steel hammer.",
+    safety: "ALWAYS push and chisel AWAY from your body, keeping both hands behind the cutting edge.",
+    svg: `<svg class="tool-svg" viewBox="0 0 120 65"><rect x="12" y="26" width="38" height="12" rx="5" fill="#8b5a2b" stroke="#4a2e1b" stroke-width="1.8"/><polygon points="50,28 102,28 108,32 102,36 50,36" fill="#cbd5e1" stroke="#334155" stroke-width="1.5"/><rect x="78" y="8" width="28" height="14" rx="2" fill="#d9a773" stroke="#5c3820" stroke-width="1.5"/><rect x="89" y="22" width="6" height="22" fill="#8b5a2b"/></svg>`
+  }
+];
+
+const QUIZ_QUESTIONS = [
+  {
+    q: "1. Which tool is used to verify that a carpentry joint meets at an exact 90° angle?",
+    opts: ["Jack Plane", "Try Square", "Wooden Mallet", "Rip Saw"],
+    ans: 1,
+    exp: "A Try Square checks 90° perpendicularity and surface flatness."
+  },
+  {
+    q: "2. What must you ALWAYS do before sawing or chiseling a wooden workpiece?",
+    opts: ["Wet the wood with water", "Hold it tightly on your lap", "Clamp it securely in the bench vice", "Remove safety goggles for better vision"],
+    ans: 2,
+    exp: "Clamping in the bench vice keeps both hands safely away from sharp blades and prevents slipping."
+  },
+  {
+    q: "3. Which saw is best suited for straight, fine shoulder cuts in a T-Halving Joint?",
+    opts: ["Tenon Saw (Back Saw)", "Compass Saw", "Bow Saw", "Hacksaw"],
+    ans: 0,
+    exp: "The rigid metal spine of a Tenon Saw keeps the fine-toothed blade straight for accurate joinery."
+  },
+  {
+    q: "4. What is the golden safety rule when using a Firmer Chisel?",
+    opts: ["Strike it with a heavy iron sledgehammer", "Always chisel away from your body with both hands behind the edge", "Test sharpness by sliding your thumb across the blade", "Leave it hanging over the workbench edge"],
+    ans: 1,
+    exp: "Keeping both hands behind the cutting edge and chiseling away prevents severe lacerations if the blade slips."
+  }
+];
+
+let state = {};
+function initState() {
+  state = {
+    currentStage: 0,
+    soundOn: true,
+    student: { name: "", regNo: "", dept: "", batch: "", date: "", joint: "T-Halving Joint (150 × 50 × 30 mm)" },
+    ppe: { selected: new Set(), mistakes: 0, verified: false },
+    tools: { inspected: new Set(), activeId: null },
+    sim: {
+      phase: 0, // 0: Plane, 1: Mark, 2: Clamp & Saw, 3: Chisel, 4: Assemble & 90° Check, 5: Complete
+      selectedTool: "plane",
+      clamped: false,
+      planeProgress: 0,
+      marks: [false, false, false], // left vertical, right vertical, depth horizontal
+      sawLeft: 0,
+      sawRight: 0,
+      chips: [2, 2, 2, 2, 2], // 5 waste segments, 2 taps each
+      assembled: false,
+      assembleY: 54,
+      squareChecked: false,
+      safetyWarnings: 0,
+      startTime: null,
+      endTime: null,
+      particles: [],
+      dragging: false,
+      lastX: 0,
+      lastY: 0,
+      cursorX: 410,
+      cursorY: 200
+    },
+    quiz: { answers: {}, score: 0, submitted: false }
+  };
+}
+
+/* =========================
+   AUDIO ENGINE (OFFLINE WEB AUDIO)
+========================= */
+let audioCtx = null;
+function playSound(type) {
+  if (!state.soundOn) return;
+  try {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === "suspended") audioCtx.resume();
+    const now = audioCtx.currentTime;
+
+    if (type === "plane" || type === "saw") {
+      const len = audioCtx.sampleRate * (type === "plane" ? 0.08 : 0.06);
+      const buf = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
+      const data = buf.getChannelData(0);
+      for (let i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * 0.25;
+      const src = audioCtx.createBufferSource();
+      src.buffer = buf;
+      const filter = audioCtx.createBiquadFilter();
+      filter.type = "bandpass";
+      filter.frequency.value = type === "plane" ? 900 : 1900;
+      const gain = audioCtx.createGain();
+      gain.gain.setValueAtTime(0.14, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + (type === "plane" ? 0.08 : 0.06));
+      src.connect(filter).connect(gain).connect(audioCtx.destination);
+      src.start(now);
+    } else if (type === "tap") {
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(175, now);
+      osc.frequency.exponentialRampToValueAtTime(65, now + 0.08);
+      gain.gain.setValueAtTime(0.28, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+      osc.connect(gain).connect(audioCtx.destination);
+      osc.start(now);
+      osc.stop(now + 0.09);
+    } else if (type === "ok") {
+      [523.25, 659.25, 783.99].forEach((freq, idx) => {
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = "sine";
+        osc.frequency.value = freq;
+        gain.gain.setValueAtTime(0.12, now + idx * 0.07);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.07 + 0.18);
+        osc.connect(gain).connect(audioCtx.destination);
+        osc.start(now + idx * 0.07);
+        osc.stop(now + idx * 0.07 + 0.19);
+      });
+    } else if (type === "warn") {
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = "sawtooth";
+      osc.frequency.setValueAtTime(210, now);
+      osc.frequency.setValueAtTime(160, now + 0.11);
+      gain.gain.setValueAtTime(0.14, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+      osc.connect(gain).connect(audioCtx.destination);
+      osc.start(now);
+      osc.stop(now + 0.25);
+    } else if (type === "tick") {
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.frequency.value = 680;
+      gain.gain.setValueAtTime(0.09, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.05);
+      osc.connect(gain).connect(audioCtx.destination);
+      osc.start(now);
+      osc.stop(now + 0.05);
+    }
+  } catch (e) {}
+}
+
+function escapeHtml(str) {
+  return String(str || "").replace(/[&<>"']/g, m => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[m]));
+}
+
+/* =========================
+   NAVIGATION
+========================= */
+function goStage(idx) {
+  state.currentStage = idx;
+  document.querySelectorAll(".stage").forEach((el, i) => el.classList.toggle("active", i === idx));
+  document.querySelectorAll(".step-item").forEach((el, i) => {
+    el.classList.toggle("active", i === idx);
+    el.classList.toggle("done", i < idx);
+  });
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}
+
+/* =========================
+   STAGE 0: STUDENT FORM
+========================= */
+function setupStudentForm() {
+  const today = new Date().toISOString().split("T")[0];
+  document.getElementById("stDate").value = today;
+
+  document.getElementById("fillDemoBtn").addEventListener("click", () => {
+    document.getElementById("stName").value = "Ananya Krishnan";
+    document.getElementById("stReg").value = "26ME108";
+    document.getElementById("stDept").value = "Mechanical Engineering";
+    document.getElementById("stBatch").value = "Batch A2";
+    document.getElementById("stDate").value = today;
+    document.getElementById("formAlert").classList.remove("show");
+    playSound("tick");
+  });
+
+  document.getElementById("studentForm").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const name = document.getElementById("stName").value.trim();
+    const regNo = document.getElementById("stReg").value.trim();
+    const dept = document.getElementById("stDept").value.trim();
+    const batch = document.getElementById("stBatch").value.trim() || "Regular";
+    const date = document.getElementById("stDate").value;
+    const joint = document.getElementById("stJoint").value;
+
+    if (!name || !regNo || !dept || !date) {
+      document.getElementById("formAlert").classList.add("show");
+      playSound("warn");
+      return;
+    }
+    document.getElementById("formAlert").classList.remove("show");
+    state.student = { name, regNo, dept, batch, date, joint };
+    playSound("ok");
+    goStage(1);
+  });
+}
+
+/* =========================
+   STAGE 1: PPE SAFETY CHECK
+========================= */
+function renderPPE() {
+  const grid = document.getElementById("ppeGrid");
+  grid.innerHTML = "";
+  PPE_ITEMS.forEach(item => {
+    const div = document.createElement("div");
+    div.className = "ppe-card" + (state.ppe.selected.has(item.id) ? " selected" : "");
+    div.innerHTML = `
+      <div class="ppe-check">${state.ppe.selected.has(item.id) ? "✓" : ""}</div>
+      <div class="ppe-icon">${item.icon}</div>
+      <h3>${item.name}</h3>
+      <p>${item.desc}</p>
+    `;
+    div.addEventListener("click", () => {
+      if (state.ppe.selected.has(item.id)) state.ppe.selected.delete(item.id);
+      else state.ppe.selected.add(item.id);
+      playSound("tick");
+      renderPPE();
+    });
+    grid.appendChild(div);
+  });
+  document.getElementById("ppeBadge").textContent = `Selected: ${state.ppe.selected.size} items`;
+}
+
+function setupPPEVerification() {
+  document.getElementById("verifyPpeBtn").addEventListener("click", () => {
+    const safeIds = PPE_ITEMS.filter(x => x.safe).map(x => x.id);
+    const unsafePicked = PPE_ITEMS.filter(x => !x.safe && state.ppe.selected.has(x.id));
+    const missingSafe = safeIds.filter(id => !state.ppe.selected.has(id));
+    const alertBox = document.getElementById("ppeAlert");
+
+    if (unsafePicked.length > 0 || missingSafe.length > 0) {
+      state.ppe.mistakes++;
+      let msg = [];
+      if (unsafePicked.length) msg.push(`Unsafe items worn: ${unsafePicked.map(u => u.name).join(", ")}. Remove them immediately.`);
+      if (missingSafe.length) msg.push(`Missing ${missingSafe.length} required PPE item(s).`);
+      alertBox.className = "alert warn show";
+      alertBox.textContent = "⚠️ Safety Check Failed — " + msg.join(" ");
+      document.getElementById("toToolsBtn").disabled = true;
+      playSound("warn");
+    } else {
+      state.ppe.verified = true;
+      alertBox.className = "alert ok show";
+      alertBox.textContent = "✅ Safety Cleared! You are properly equipped with goggles, apron, closed shoes, and safe attire.";
+      document.getElementById("toToolsBtn").disabled = false;
+      playSound("ok");
+    }
+  });
+}
+
+/* =========================
+   STAGE 2: TOOL RACK
+========================= */
+function renderTools() {
+  const grid = document.getElementById("toolGrid");
+  grid.innerHTML = "";
+  TOOLS_DATA.forEach(tool => {
+    const card = document.createElement("div");
+    card.className = "tool-card" +
+      (state.tools.activeId === tool.id ? " active" : "") +
+      (state.tools.inspected.has(tool.id) ? " inspected" : "");
+    card.innerHTML = `${tool.svg}<span>${tool.name}</span>`;
+    card.addEventListener("click", () => {
+      state.tools.activeId = tool.id;
+      state.tools.inspected.add(tool.id);
+      playSound("tick");
+      renderTools();
+      showToolDetail(tool);
+    });
+    grid.appendChild(card);
+  });
+
+  const count = state.tools.inspected.size;
+  document.getElementById("toolCountBadge").textContent = `Inspected: ${count} / ${TOOLS_DATA.length}`;
+  document.getElementById("toWorkbenchBtn").disabled = count < TOOLS_DATA.length;
+}
+
+function showToolDetail(tool) {
+  document.getElementById("toolDetail").innerHTML = `
+    <span class="badge" style="align-self:flex-start; margin-bottom:8px;">${tool.category}</span>
+    <h3>${tool.name}</h3>
+    <div class="meta-row"><strong>Function:</strong> ${tool.use}</div>
+    <div class="meta-row"><strong>Proper Handling:</strong> ${tool.handling}</div>
+    <div class="safety-callout"><strong>⚠️ Safety Rule:</strong> ${tool.safety}</div>
+  `;
+}
+
+/* =========================
+   STAGE 3: INTERACTIVE CANVAS WORKBENCH
+========================= */
+const canvas = document.getElementById("benchCanvas");
+const ctx = canvas.getContext("2d");
+let toastTimer = null;
+let animId = null;
+
+function showToast(msg, isOk = false) {
+  const el = document.getElementById("simToast");
+  el.textContent = msg;
+  el.className = "sim-toast show" + (isOk ? " ok" : "");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove("show"), 2600);
+}
+
+function startWorkbench() {
+  if (!state.sim.startTime) state.sim.startTime = Date.now();
+  goStage(3);
+  updateWorkbenchUI();
+  if (!animId) loopCanvas();
+}
+
+function selectTool(toolName) {
+  state.sim.selectedTool = toolName;
+  document.querySelectorAll(".sim-tool-btn[data-tool]").forEach(btn => {
+    btn.classList.toggle("active", btn.dataset.tool === toolName);
+  });
+  playSound("tick");
+}
+
+function spawnParticles(x, y, color, count, kind) {
+  for (let i = 0; i < count; i++) {
+    state.sim.particles.push({
+      x, y,
+      vx: (Math.random() - 0.5) * (kind === "chip" ? 6 : 4),
+      vy: -Math.random() * 3.5 - 1,
+      size: kind === "dust" ? Math.random() * 2.5 + 1.5 : Math.random() * 6 + 4,
+      color,
+      life: 1,
+      kind
+    });
+  }
+}
+
+function triggerSafetyWarning(msg) {
+  state.sim.safetyWarnings++;
+  document.getElementById("safetyWarnBadge").textContent = `Safety Warnings: ${state.sim.safetyWarnings}`;
+  showToast("🚨 SAFETY VIOLATION: " + msg, false);
+  playSound("warn");
+}
+
+function updateWorkbenchUI() {
+  const s = state.sim;
+  const tag = document.getElementById("simPhaseTag");
+  const inst = document.getElementById("simInstruction");
+  const lbl = document.getElementById("simTaskLabel");
+  const pctEl = document.getElementById("simPctText");
+  const fill = document.getElementById("simProgressFill");
+  const viceBtn = document.getElementById("viceToggleBtn");
+  const assistBtn = document.getElementById("assistActionBtn");
+
+  viceBtn.textContent = s.clamped ? "🗜️ Bench Vice: CLAMPED" : "🗜️ Bench Vice: OPEN";
+  viceBtn.classList.toggle("vice-on", s.clamped);
+
+  let pct = 0;
+  if (s.phase === 0) {
+    tag.textContent = "Operation 1 / 5: Planing";
+    inst.textContent = "Select the Jack Plane and drag back-and-forth across the rough timber to plane it smooth.";
+    lbl.textContent = "Planing Smoothness";
+    pct = Math.min(100, Math.round(s.planeProgress));
+    assistBtn.textContent = "⚡ Plane Pass";
+  } else if (s.phase === 1) {
+    tag.textContent = "Operation 2 / 5: Marking";
+    inst.textContent = "Select Try Square & Gauge, then click the 3 glowing blueprint lines (two 50 mm shoulders + 15 mm half-depth line).";
+    lbl.textContent = "Dimension Marking";
+    pct = Math.round((s.marks.filter(Boolean).length / 3) * 100);
+    assistBtn.textContent = "⚡ Mark Next Line";
+  } else if (s.phase === 2) {
+    tag.textContent = "Operation 3 / 5: Clamp & Saw";
+    inst.textContent = s.clamped
+      ? "Workpiece clamped! Select Tenon Saw and stroke vertically on BOTH shoulder lines (left & right) down to the depth stop."
+      : "FIRST click 'Bench Vice' to clamp the timber safely! Then use the Tenon Saw on both marked vertical lines.";
+    lbl.textContent = "Tenon Saw Kerf Depth";
+    pct = Math.round(((s.sawLeft + s.sawRight) / 200) * 100);
+    assistBtn.textContent = s.clamped ? "⚡ Saw Stroke" : "🗜️ Clamp Vice";
+  } else if (s.phase === 3) {
+    tag.textContent = "Operation 4 / 5: Chiseling";
+    inst.textContent = "Select Chisel & Mallet and tap the highlighted waste wood blocks between the cuts to clear the half-lap recess.";
+    lbl.textContent = "Waste Wood Removal";
+    const remaining = s.chips.reduce((a, b) => a + b, 0);
+    pct = Math.round(((10 - remaining) / 10) * 100);
+    assistBtn.textContent = "⚡ Chisel Tap";
+  } else if (s.phase === 4) {
+    tag.textContent = "Operation 5 / 5: Assemble & Check";
+    inst.textContent = !s.assembled
+      ? "Select 'Assemble & Check 90°' and click the upper vertical mating piece to slide it into your cut recess."
+      : "Joint seated! Click the inner corner (or 'Guided Stroke') to inspect 90° squareness with the Try Square.";
+    lbl.textContent = "Assembly & Inspection";
+    pct = s.squareChecked ? 100 : (s.assembled ? 55 : 10);
+    assistBtn.textContent = !s.assembled ? "🧩 Fit Joint Piece" : "📐 Check 90° Square";
+  } else {
+    tag.textContent = "✅ Job Completed";
+    inst.textContent = "Excellent craftsmanship! Your T-Halving Joint passed the 90° Try Square inspection. Proceed to the Viva Check.";
+    lbl.textContent = "Overall Joint Readiness";
+    pct = 100;
+    assistBtn.disabled = true;
+    document.getElementById("toQuizBtn").disabled = false;
+  }
+
+  pctEl.textContent = pct + "%";
+  fill.style.width = pct + "%";
+}
+
+function advancePhaseIfReady() {
+  const s = state.sim;
+  if (s.phase === 0 && s.planeProgress >= 100) {
+    s.phase = 1;
+    selectTool("mark");
+    showToast("✅ Timber planed smooth! Next: Mark dimensions.", true);
+    playSound("ok");
+  } else if (s.phase === 1 && s.marks.every(Boolean)) {
+    s.phase = 2;
+    selectTool("saw");
+    showToast("✅ Lines marked! Remember to CLAMP in Bench Vice before sawing.", true);
+    playSound("ok");
+  } else if (s.phase === 2 && s.sawLeft >= 100 && s.sawRight >= 100) {
+    s.phase = 3;
+    selectTool("chisel");
+    showToast("✅ Shoulder cuts complete! Next: Chisel out the waste wood.", true);
+    playSound("ok");
+  } else if (s.phase === 3 && s.chips.every(c => c === 0)) {
+    s.phase = 4;
+    s.clamped = false;
+    selectTool("assemble");
+    showToast("✅ Recess clean & flush! Release vice and assemble the T-Halving Joint.", true);
+    playSound("ok");
+  } else if (s.phase === 4 && s.assembled && s.squareChecked) {
+    s.phase = 5;
+    s.endTime = Date.now();
+    showToast("🎉 Joint Verified at 90.0°! Ready for Viva Check.", true);
+    playSound("ok");
+  }
+  updateWorkbenchUI();
+}
+
+function getCanvasCoords(e) {
+  const rect = canvas.getBoundingClientRect();
+  return {
+    x: (e.clientX - rect.left) * (canvas.width / rect.width),
+    y: (e.clientY - rect.top) * (canvas.height / rect.height)
+  };
+}
+
+function handleCanvasInteraction(x, y, isDrag, dx, dy) {
+  const s = state.sim;
+  s.cursorX = x;
+  s.cursorY = y;
+
+  // Timber bounds: x=130..690, y=190..280 (thickness 90px; half-depth y=235)
+  // Notch region: x=350..470 (120px wide representing 50mm)
+  if (s.phase === 0) {
+    if (s.selectedTool !== "plane") {
+      if (!isDrag) showToast("Select the Jack Plane tool first!", false);
+      return;
+    }
+    if (x >= 120 && x <= 700 && y >= 165 && y <= 295) {
+      const delta = isDrag ? Math.abs(dx) * 0.16 : 9;
+      if (delta > 0.8) {
+        s.planeProgress = Math.min(100, s.planeProgress + delta);
+        if (Math.random() < 0.45) {
+          spawnParticles(x, 192, "#f3d5a5", 2, "shaving");
+          playSound("plane");
+        }
+        advancePhaseIfReady();
+      }
+    }
+  } else if (s.phase === 1 && !isDrag) {
+    if (s.selectedTool !== "mark") {
+      showToast("Select Try Square & Gauge to mark the lines!", false);
+      return;
+    }
+    // Check 3 marking targets generously
+    if (!s.marks[0] && Math.abs(x - 350) < 35 && y >= 175 && y <= 295) {
+      s.marks[0] = true; playSound("tick"); advancePhaseIfReady();
+    } else if (!s.marks[1] && Math.abs(x - 470) < 35 && y >= 175 && y <= 295) {
+      s.marks[1] = true; playSound("tick"); advancePhaseIfReady();
+    } else if (!s.marks[2] && x >= 335 && x <= 485 && Math.abs(y - 235) < 30) {
+      s.marks[2] = true; playSound("tick"); advancePhaseIfReady();
+    }
+  } else if (s.phase === 2) {
+    // Allow clicking vice jaw area directly to clamp
+    if (!isDrag && y >= 275 && x >= 260 && x <= 560 && !s.clamped) {
+      s.clamped = true;
+      playSound("tap");
+      showToast("🗜️ Workpiece clamped firmly in Bench Vice!", true);
+      updateWorkbenchUI();
+      return;
+    }
+    if (s.selectedTool !== "saw") {
+      if (!isDrag) showToast("Select the Tenon Saw to cut the marked shoulder lines!", false);
+      return;
+    }
+    if (!s.clamped) {
+      if (!isDrag) triggerSafetyWarning("Clamp the timber in the Bench Vice before sawing!");
+      return;
+    }
+    const power = isDrag ? Math.abs(dy) * 0.48 : 22;
+    if (power > 1.2 && y >= 145 && y <= 280) {
+      if (Math.abs(x - 350) < 42 && s.sawLeft < 100) {
+        s.sawLeft = Math.min(100, s.sawLeft + power);
+        if (Math.random() < 0.5) { spawnParticles(350, 192 + (s.sawLeft / 100) * 43, "#e8c48e", 3, "dust"); playSound("saw"); }
+        advancePhaseIfReady();
+      } else if (Math.abs(x - 470) < 42 && s.sawRight < 100) {
+        s.sawRight = Math.min(100, s.sawRight + power);
+        if (Math.random() < 0.5) { spawnParticles(470, 192 + (s.sawRight / 100) * 43, "#e8c48e", 3, "dust"); playSound("saw"); }
+        advancePhaseIfReady();
+      }
+    }
+  } else if (s.phase === 3 && !isDrag) {
+    if (s.selectedTool !== "chisel") {
+      showToast("Select Chisel & Mallet to remove the waste timber!", false);
+      return;
+    }
+    if (!s.clamped) {
+      triggerSafetyWarning("Keep the timber clamped in the Bench Vice while chiseling!");
+      return;
+    }
+    if (x >= 350 && x <= 470 && y >= 170 && y <= 260) {
+      const idx = Math.min(4, Math.max(0, Math.floor((x - 350) / 24)));
+      if (s.chips[idx] > 0) {
+        s.chips[idx]--;
+        spawnParticles(362 + idx * 24, 210, "#c89055", 6, "chip");
+        playSound("tap");
+        advancePhaseIfReady();
+      }
+    }
+  } else if (s.phase === 4 && !isDrag) {
+    if (s.selectedTool !== "assemble") {
+      selectTool("assemble");
+    }
+    if (!s.assembled) {
+      s.assembled = true;
+      playSound("tap");
+      showToast("✅ Mating piece fitted! Click the inner corner to check 90° with the Try Square.", true);
+      updateWorkbenchUI();
+    } else if (!s.squareChecked) {
+      s.squareChecked = true;
+      playSound("ok");
+      advancePhaseIfReady();
+    }
+  }
+}
+
+function setupWorkbenchEvents() {
+  document.querySelectorAll(".sim-tool-btn[data-tool]").forEach(btn => {
+    btn.addEventListener("click", () => selectTool(btn.dataset.tool));
+  });
+
+  document.getElementById("viceToggleBtn").addEventListener("click", () => {
+    state.sim.clamped = !state.sim.clamped;
+    playSound("tap");
+    updateWorkbenchUI();
+  });
+
+  document.getElementById("assistActionBtn").addEventListener("click", () => {
+    const s = state.sim;
+    if (s.phase === 0) {
+      selectTool("plane");
+      s.planeProgress = Math.min(100, s.planeProgress + 25);
+      spawnParticles(240 + Math.random() * 340, 190, "#f3d5a5", 6, "shaving");
+      playSound("plane");
+      advancePhaseIfReady();
+    } else if (s.phase === 1) {
+      selectTool("mark");
+      const next = s.marks.indexOf(false);
+      if (next !== -1) { s.marks[next] = true; playSound("tick"); advancePhaseIfReady(); }
+    } else if (s.phase === 2) {
+      if (!s.clamped) {
+        s.clamped = true; playSound("tap"); updateWorkbenchUI();
+      } else {
+        selectTool("saw");
+        if (s.sawLeft < 100) {
+          s.sawLeft = Math.min(100, s.sawLeft + 34);
+          spawnParticles(350, 210, "#e8c48e", 5, "dust");
+        } else if (s.sawRight < 100) {
+          s.sawRight = Math.min(100, s.sawRight + 34);
+          spawnParticles(470, 210, "#e8c48e", 5, "dust");
+        }
+        playSound("saw");
+        advancePhaseIfReady();
+      }
+    } else if (s.phase === 3) {
+      if (!s.clamped) { s.clamped = true; }
+      selectTool("chisel");
+      const idx = s.chips.findIndex(c => c > 0);
+      if (idx !== -1) {
+        s.chips[idx] = 0;
+        spawnParticles(362 + idx * 24, 210, "#c89055", 7, "chip");
+        playSound("tap");
+        advancePhaseIfReady();
+      }
+    } else if (s.phase === 4) {
+      selectTool("assemble");
+      if (!s.assembled) {
+        s.assembled = true; playSound("tap"); updateWorkbenchUI();
+      } else if (!s.squareChecked) {
+        s.squareChecked = true; advancePhaseIfReady();
+      }
+    }
+  });
+
+  canvas.addEventListener("pointerdown", (e) => {
+    canvas.setPointerCapture(e.pointerId);
+    const pt = getCanvasCoords(e);
+    state.sim.dragging = true;
+    state.sim.lastX = pt.x;
+    state.sim.lastY = pt.y;
+    handleCanvasInteraction(pt.x, pt.y, false, 0, 0);
+  });
+
+  canvas.addEventListener("pointermove", (e) => {
+    const pt = getCanvasCoords(e);
+    const dx = pt.x - state.sim.lastX;
+    const dy = pt.y - state.sim.lastY;
+    state.sim.cursorX = pt.x;
+    state.sim.cursorY = pt.y;
+    if (state.sim.dragging) {
+      handleCanvasInteraction(pt.x, pt.y, true, dx, dy);
+      state.sim.lastX = pt.x;
+      state.sim.lastY = pt.y;
+    }
+  });
+
+  canvas.addEventListener("pointerup", () => { state.sim.dragging = false; });
+  canvas.addEventListener("pointercancel", () => { state.sim.dragging = false; });
+}
+
+function drawWorkbench() {
+  const s = state.sim;
+  const W = canvas.width, H = canvas.height;
+
+  // Workshop wooden tabletop background
+  const bgGrad = ctx.createLinearGradient(0, 0, 0, H);
+  bgGrad.addColorStop(0, "#2b2018");
+  bgGrad.addColorStop(0.65, "#3d2c20");
+  bgGrad.addColorStop(0.66, "#5a3d28");
+  bgGrad.addColorStop(1, "#462e1e");
+  ctx.fillStyle = bgGrad;
+  ctx.fillRect(0, 0, W, H);
+
+  // Subtle blueprint ruler ticks at top
+  ctx.strokeStyle = "rgba(255,255,255,0.12)";
+  ctx.lineWidth = 1;
+  for (let gx = 40; gx < W; gx += 40) {
+    ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, 16); ctx.stroke();
+  }
+
+  // Bench Vice Back & Front Jaws
+  const jawGap = s.clamped ? 0 : 28;
+  // Back jaw
+  ctx.fillStyle = "#475569";
+  ctx.fillRect(280, 168 - jawGap, 260, 22);
+  ctx.strokeStyle = "#1e293b";
+  ctx.lineWidth = 2;
+  ctx.strokeRect(280, 168 - jawGap, 260, 22);
+
+  // Timber Base Piece (150 x 50 x 30 mm representation: x=130..690, y=190..280)
+  const smoothRatio = s.planeProgress / 100;
+  const r = Math.round(168 + smoothRatio * 48);
+  const g = Math.round(115 + smoothRatio * 55);
+  const b = Math.round(68 + smoothRatio * 42);
+  const woodColor = `rgb(${r},${g},${b})`;
+
+  // Draw bottom solid half (y=235..280) + left wing (130..350) + right wing (470..690)
+  ctx.fillStyle = woodColor;
+  ctx.fillRect(130, 235, 560, 45);
+  ctx.fillRect(130, 190, 220, 46);
+  ctx.fillRect(470, 190, 220, 46);
+
+  // Draw middle recess waste blocks (5 segments between x=350..470, y=190..235)
+  for (let i = 0; i < 5; i++) {
+    const hp = s.chips[i];
+    if (hp > 0) {
+      const hFrac = hp / 2; // 1.0 or 0.5
+      const blockH = 45 * hFrac;
+      const by = 235 - blockH;
+      ctx.fillStyle = (s.phase === 3) ? (hp === 2 ? "#c78b52" : "#b87a42") : woodColor;
+      ctx.fillRect(350 + i * 24, by, 24, blockH);
+      if (s.phase === 3) {
+        ctx.strokeStyle = "rgba(255, 245, 200, 0.7)";
+        ctx.setLineDash([4, 3]);
+        ctx.strokeRect(351 + i * 24, by + 1, 22, blockH - 2);
+        ctx.setLineDash([]);
+      }
+    }
+  }
+
+  // Wood grain lines
+  ctx.strokeStyle = `rgba(92, 56, 32, ${0.38 - smoothRatio * 0.2})`;
+  ctx.lineWidth = 1.5;
+  for (let gy = 202; gy < 275; gy += 14) {
+    ctx.beginPath();
+    ctx.moveTo(134, gy);
+    ctx.bezierCurveTo(280, gy - 3, 520, gy + 3, 686, gy);
+    ctx.stroke();
+  }
+
+  // Rough splinters fade out during planing
+  if (smoothRatio < 0.98) {
+    ctx.strokeStyle = `rgba(74, 46, 27, ${(1 - smoothRatio) * 0.85})`;
+    ctx.lineWidth = 2;
+    for (let sx = 145; sx < 680; sx += 26) {
+      ctx.beginPath();
+      ctx.moveTo(sx, 190);
+      ctx.lineTo(sx + 8, 183 + smoothRatio * 6);
+      ctx.stroke();
+    }
+  }
+
+  // Outer timber border
+  ctx.strokeStyle = "#4a2e1b";
+  ctx.lineWidth = 2.5;
+  ctx.strokeRect(130, 190, 560, 90);
+
+  // Dimension labels
+  ctx.fillStyle = "#e7d5c0";
+  ctx.font = "600 12px sans-serif";
+  ctx.textAlign = "center";
+  ctx.fillText("Timber Workpiece: 150 mm × 50 mm × 30 mm", 410, 344);
+
+  // Marking Guides (Phase 1+)
+  if (s.phase >= 1) {
+    const drawGuide = (x1, y1, x2, y2, done, label, lx, ly) => {
+      ctx.beginPath();
+      ctx.moveTo(x1, y1); ctx.lineTo(x2, y2);
+      if (done) {
+        ctx.strokeStyle = "#1e293b";
+        ctx.lineWidth = 2.5;
+        ctx.setLineDash([]);
+      } else if (s.phase === 1) {
+        ctx.strokeStyle = "#38bdf8";
+        ctx.lineWidth = 4;
+        ctx.setLineDash([7, 5]);
+      } else {
+        return;
+      }
+      ctx.stroke();
+      ctx.setLineDash([]);
+      if (s.phase === 1 && !done) {
+        ctx.fillStyle = "#38bdf8";
+        ctx.font = "700 12px sans-serif";
+        ctx.fillText(label, lx, ly);
+      }
+    };
+    drawGuide(350, 190, 350, 236, s.marks[0], "Click Line A", 315, 178);
+    drawGuide(470, 190, 470, 236, s.marks[1], "Click Line B", 505, 178);
+    drawGuide(350, 235, 470, 235, s.marks[2], "Click 15 mm Depth", 410, 256);
+  }
+
+  // Saw Kerf cuts (Phase 2+)
+  if (s.sawLeft > 0) {
+    const kh = (s.sawLeft / 100) * 45;
+    ctx.fillStyle = "#1c120c";
+    ctx.fillRect(348, 190, 4, kh);
+  }
+  if (s.sawRight > 0) {
+    const kh = (s.sawRight / 100) * 45;
+    ctx.fillStyle = "#1c120c";
+    ctx.fillRect(468, 190, 4, kh);
+  }
+  if (s.phase === 2 && s.clamped) {
+    ctx.fillStyle = "#fde047";
+    ctx.font = "700 12px sans-serif";
+    if (s.sawLeft < 100) ctx.fillText(`Saw Left: ${Math.round(s.sawLeft)}%`, 350, 152);
+    if (s.sawRight < 100) ctx.fillText(`Saw Right: ${Math.round(s.sawRight)}%`, 470, 152);
+  }
+
+  // Front Vice Jaw + Handle
+  ctx.fillStyle = s.clamped ? "#334155" : "#64748b";
+  ctx.fillRect(280, 280 + jawGap, 260, 24);
+  ctx.strokeStyle = "#0f172a";
+  ctx.lineWidth = 2;
+  ctx.strokeRect(280, 280 + jawGap, 260, 24);
+  // Vice screw rod
+  ctx.fillStyle = "#cbd5e1";
+  ctx.fillRect(403, 304 + jawGap, 14, 20);
+  ctx.fillRect(376, 318 + jawGap, 68, 7);
+  ctx.fillStyle = "#fff";
+  ctx.font = "700 11px sans-serif";
+  ctx.fillText(s.clamped ? "VICE CLAMPED (SAFE)" : "VICE OPEN — CLICK TO CLAMP", 410, 296 + jawGap);
+
+  // Phase 4 & 5: Mating vertical piece of T-Halving Joint
+  if (s.phase >= 4) {
+    const targetY = s.assembled ? 190 : 48;
+    s.assembleY += (targetY - s.assembleY) * 0.16;
+
+    // Vertical stem extending upward from the joint
+    ctx.fillStyle = "#d9a773";
+    ctx.fillRect(350, s.assembleY - 135, 120, 135);
+    // Half-lap mating tongue sitting inside the 120x45 recess
+    ctx.fillStyle = "#cfa068";
+    ctx.fillRect(350, s.assembleY, 120, 45);
+    ctx.strokeStyle = "#4a2e1b";
+    ctx.lineWidth = 2.5;
+    ctx.strokeRect(350, s.assembleY - 135, 120, 180);
+
+    if (!s.assembled) {
+      ctx.fillStyle = "#38bdf8";
+      ctx.font = "700 13px sans-serif";
+      ctx.fillText("▼ Click Mating Piece to Slide & Fit Joint ▼", 410, 32);
+    }
+  }
+
+  // Try Square 90° Check visual
+  if (s.squareChecked) {
+    // Stock resting on horizontal piece
+    ctx.fillStyle = "#5c3820";
+    ctx.fillRect(470, 174, 115, 16);
+    ctx.strokeStyle = "#1f2937";
+    ctx.strokeRect(470, 174, 115, 16);
+    // Steel blade along vertical stem
+    ctx.fillStyle = "#e2e8f0";
+    ctx.fillRect(470, 74, 16, 100);
+    ctx.strokeRect(470, 74, 16, 100);
+
+    // 90 deg verified badge
+    ctx.fillStyle = "#15803d";
+    ctx.fillRect(500, 96, 148, 36);
+    ctx.fillStyle = "#fff";
+    ctx.font = "700 14px sans-serif";
+    ctx.fillText("✓ 90.0° FLUSH FIT", 574, 119);
+  }
+
+  // Active Tool Visual Following Pointer (subtle, clear cue)
+  if (s.phase < 4) {
+    ctx.save();
+    ctx.translate(s.cursorX, s.cursorY);
+    if (s.selectedTool === "plane") {
+      ctx.fillStyle = "#8b5a2b";
+      ctx.fillRect(-38, -14, 76, 18);
+      ctx.fillStyle = "#94a3b8";
+      ctx.fillRect(-6, -28, 12, 20);
+    } else if (s.selectedTool === "saw") {
+      ctx.fillStyle = "#b45309";
+      ctx.fillRect(-3, -46, 6, 62);
+      ctx.fillStyle = "#cbd5e1";
+      ctx.fillRect(-14, -46, 11, 62);
+    } else if (s.selectedTool === "chisel") {
+      ctx.fillStyle = "#cbd5e1";
+      ctx.fillRect(-5, -24, 10, 26);
+      ctx.fillStyle = "#8b5a2b";
+      ctx.fillRect(-7, -52, 14, 28);
+    }
+    ctx.restore();
+  }
+
+  // Particles (shavings, sawdust, wood chips)
+  for (let i = s.particles.length - 1; i >= 0; i--) {
+    const p = s.particles[i];
+    p.x += p.vx;
+    p.y += p.vy;
+    p.vy += 0.16;
+    p.life -= 0.032;
+    if (p.life <= 0) { s.particles.splice(i, 1); continue; }
+    ctx.globalAlpha = p.life;
+    ctx.fillStyle = p.color;
+    if (p.kind === "shaving") {
+      ctx.beginPath(); ctx.arc(p.x, p.y, p.size, 0, Math.PI * 1.4); ctx.strokeStyle = p.color; ctx.lineWidth = 2; ctx.stroke();
+    } else {
+      ctx.fillRect(p.x, p.y, p.size, p.size);
+    }
+    ctx.globalAlpha = 1;
+  }
+}
+
+function loopCanvas() {
+  if (state.currentStage === 3) drawWorkbench();
+  animId = requestAnimationFrame(loopCanvas);
+}
+
+/* =========================
+   STAGE 4: VIVA QUIZ
+========================= */
+function renderQuiz() {
+  const box = document.getElementById("quizContainer");
+  box.innerHTML = "";
+  QUIZ_QUESTIONS.forEach((item, qi) => {
+    const qDiv = document.createElement("div");
+    qDiv.className = "quiz-q";
+    let optsHtml = item.opts.map((opt, oi) => `
+      <label class="quiz-opt">
+        <input type="radio" name="q_${qi}" value="${oi}" ${state.quiz.answers[qi] === oi ? "checked" : ""} />
+        <span>${opt}</span>
+      </label>
+    `).join("");
+    qDiv.innerHTML = `
+      <h4>${item.q}</h4>
+      ${optsHtml}
+      <div class="quiz-fb" id="qfb_${qi}"></div>
+    `;
+    box.appendChild(qDiv);
+  });
+
+  box.querySelectorAll("input[type=radio]").forEach(inp => {
+    inp.addEventListener("change", (e) => {
+      const qi = Number(e.target.name.split("_")[1]);
+      state.quiz.answers[qi] = Number(e.target.value);
+      playSound("tick");
+    });
+  });
+}
+
+function setupQuizSubmit() {
+  document.getElementById("submitQuizBtn").addEventListener("click", () => {
+    const answered = Object.keys(state.quiz.answers).length;
+    const alertEl = document.getElementById("quizAlert");
+    if (answered < QUIZ_QUESTIONS.length) {
+      alertEl.className = "alert warn show";
+      alertEl.textContent = "Please answer all 4 questions before submitting.";
+      playSound("warn");
+      return;
+    }
+
+    let score = 0;
+    QUIZ_QUESTIONS.forEach((item, qi) => {
+      const fb = document.getElementById(`qfb_${qi}`);
+      const ok = state.quiz.answers[qi] === item.ans;
+      if (ok) score++;
+      fb.className = "quiz-fb show";
+      fb.style.color = ok ? "var(--ok)" : "var(--warn)";
+      fb.textContent = (ok ? "✅ Correct! " : "❌ Review: ") + item.exp;
+    });
+
+    state.quiz.score = score;
+    state.quiz.submitted = true;
+    document.getElementById("quizBadge").textContent = `Score: ${score} / ${QUIZ_QUESTIONS.length}`;
+    alertEl.className = "alert ok show";
+    alertEl.textContent = `Viva Completed! You scored ${score} / ${QUIZ_QUESTIONS.length}. You can now generate your official Lab Report.`;
+    document.getElementById("toReportBtn").disabled = false;
+    playSound("ok");
+  });
+}
+
+/* =========================
+   STAGE 5: LAB REPORT GENERATOR
+========================= */
+function buildAndShowReport() {
+  const st = state.student;
+  const s = state.sim;
+  const durationSec = s.startTime && s.endTime ? Math.max(15, Math.round((s.endTime - s.startTime) / 1000)) : 90;
+  const mins = Math.floor(durationSec / 60);
+  const secs = durationSec % 60;
+
+  const safetyScore = Math.max(60, 100 - (state.ppe.mistakes * 10) - (s.safetyWarnings * 10));
+  const vivaPct = Math.round((state.quiz.score / QUIZ_QUESTIONS.length) * 100);
+  const overall = Math.round(safetyScore * 0.4 + 100 * 0.35 + vivaPct * 0.25);
+  const grade = overall >= 90 ? "A+ (Excellent)" : overall >= 80 ? "A (Very Good)" : overall >= 70 ? "B (Good)" : "C (Satisfactory)";
+
+  const reportHtml = `
+    <div class="report-head">
+      <h2>Engineering / Trade Workshop Practice — Lab Report</h2>
+      <p><strong>Trade:</strong> Carpentry Shop &nbsp;|&nbsp; <strong>Experiment:</strong> ${escapeHtml(st.joint)}</p>
+    </div>
+
+    <table class="report-meta">
+      <tr>
+        <th>Student Name</th><td>${escapeHtml(st.name)}</td>
+        <th>Register / Roll No.</th><td>${escapeHtml(st.regNo)}</td>
+      </tr>
+      <tr>
+        <th>Department / Trade</th><td>${escapeHtml(st.dept)}</td>
+        <th>Batch / Section</th><td>${escapeHtml(st.batch)}</td>
+      </tr>
+      <tr>
+        <th>Date of Practice</th><td>${escapeHtml(st.date)}</td>
+        <th>Simulation Duration</th><td>${mins}m ${secs}s</td>
+      </tr>
+    </table>
+
+    <div class="report-sec">
+      <h3>1. Aim &amp; Material Specification</h3>
+      <p><strong>Aim:</strong> To prepare a precision <strong>${escapeHtml(st.joint)}</strong> from raw seasoned timber using standard carpentry hand tools while adhering to workshop safety standards.</p>
+      <p style="margin-top:4px;"><strong>Raw Material:</strong> Softwood / Teak Timber piece — 150 mm × 50 mm × 30 mm (2 mating pieces).</p>
+    </div>
+
+    <div class="report-sec">
+      <h3>2. Tools &amp; Equipment Used</h3>
+      <p>Jack Plane, Try Square, Marking Gauge, Steel Rule, Carpentry Bench Vice, Tenon Saw (Back Saw), Firmer Chisel, and Wooden Mallet.</p>
+    </div>
+
+    <div class="report-sec">
+      <h3>3. Technical Diagram of Completed Joint</h3>
+      <div class="diagram-box">
+        <svg width="360" height="150" viewBox="0 0 360 150" style="max-width:100%;">
+          <!-- Horizontal piece -->
+          <rect x="40" y="90" width="280" height="36" fill="#e6c399" stroke="#3b2314" stroke-width="2"/>
+          <!-- Vertical piece -->
+          <rect x="150" y="20" width="60" height="88" fill="#d9a773" stroke="#3b2314" stroke-width="2"/>
+          <!-- Hidden half-lap line -->
+          <line x1="150" y1="108" x2="210" y2="108" stroke="#3b2314" stroke-width="1.5" stroke-dasharray="4,3"/>
+          <!-- Dimension callouts -->
+          <line x1="40" y1="138" x2="320" y2="138" stroke="#374151" stroke-width="1"/>
+          <text x="180" y="148" text-anchor="middle" font-size="11" fill="#111827">150 mm Overall Length</text>
+          <text x="255" y="64" font-size="11" fill="#15803d" font-weight="bold">90.0° Verified</text>
+          <text x="180" y="14" text-anchor="middle" font-size="11" fill="#111827">50 mm Width (15 mm Half-Lap Depth)</text>
+        </svg>
+      </div>
+    </div>
+
+    <div class="report-sec">
+      <h3>4. Operations Performed</h3>
+      <ol>
+        <li>Selected and verified mandatory Personal Protective Equipment (Safety Goggles, Apron, Closed Shoes, Rolled Sleeves).</li>
+        <li>Inspected all 6 core carpentry tools for function, proper grip, and safe handling guidelines.</li>
+        <li>Planed the raw timber surfaces flat and smooth using the Jack Plane.</li>
+        <li>Marked the 50 mm shoulder width and 15 mm half-depth lines using a Try Square and Marking Gauge.</li>
+        <li>Clamped the timber securely in the Carpentry Bench Vice and sawed both shoulder cuts using the Tenon Saw.</li>
+        <li>Removed waste material cleanly down to the half-depth line using a Firmer Chisel and Wooden Mallet.</li>
+        <li>Fitted the mating pieces together and verified perpendicularity (90.0°) and flush finish using a Try Square.</li>
+      </ol>
+    </div>
+
+    <div class="report-sec">
+      <h3>5. Performance &amp; Safety Evaluation</h3>
+      <div class="metrics-grid">
+        <div class="metric-box"><div class="val">${safetyScore}%</div><div class="lbl">Safety Compliance</div></div>
+        <div class="metric-box"><div class="val">${s.safetyWarnings}</div><div class="lbl">Bench Safety Alerts</div></div>
+        <div class="metric-box"><div class="val">90.0° OK</div><div class="lbl">Try Square Fit</div></div>
+        <div class="metric-box"><div class="val">${state.quiz.score} / ${QUIZ_QUESTIONS.length}</div><div class="lbl">Viva Score</div></div>
+        <div class="metric-box"><div class="val">${grade}</div><div class="lbl">Overall Grade</div></div>
+      </div>
+    </div>
+
+    <div class="report-sec">
+      <h3>6. Result &amp; Conclusion</h3>
+      <p>The <strong>${escapeHtml(st.joint)}</strong> was successfully fabricated to required dimensional accuracy and 90° alignment while practicing proper carpentry tool handling and workshop safety protocols.</p>
+    </div>
+
+    <div class="sig-row">
+      <div class="sig-box">Signature of Student<br><span style="font-weight:400; color:#4b5563;">(${escapeHtml(st.name)})</span></div>
+      <div class="sig-box">Signature of Workshop Instructor</div>
+    </div>
+  `;
+
+  document.getElementById("reportSheet").innerHTML = reportHtml;
+  goStage(5);
+  playSound("ok");
+}
+
+function setupReportDownload() {
+  document.getElementById("downloadReportBtn").addEventListener("click", () => {
+    const content = document.getElementById("reportSheet").innerHTML;
+    const safeName = (state.student.regNo || "student").replace(/[^a-zA-Z0-9_-]/g, "_");
+    const fullDoc = `<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Carpentry Lab Report - ${escapeHtml(state.student.name)}</title>
+      <style>body{font-family:Arial,sans-serif;max-width:850px;margin:24px auto;padding:16px;color:#111}
+      .report-sheet{border:2px solid #222;padding:24px}.report-head{text-align:center;border-bottom:2px solid #222;padding-bottom:10px;margin-bottom:16px}
+      .report-meta{width:100%;border-collapse:collapse;margin-bottom:16px;font-size:14px}.report-meta td,.report-meta th{border:1px solid #bbb;padding:7px;text-align:left}
+      .report-meta th{background:#f5f5f5}.report-sec{margin-bottom:14px}.report-sec h3{font-size:15px;border-bottom:1px solid #ccc;padding-bottom:3px}
+      .metrics-grid{display:flex;gap:10px;flex-wrap:wrap}.metric-box{flex:1;min-width:120px;border:1px solid #bbb;padding:8px;text-align:center}.val{font-size:18px;font-weight:700}
+      .diagram-box{border:1px solid #ccc;padding:10px;text-align:center}.sig-row{display:flex;justify-content:space-between;margin-top:42px}
+      .sig-box{width:220px;text-align:center;border-top:1px solid #222;padding-top:6px;font-weight:600}</style>
+      </head><body><div class="report-sheet">${content}</div></body></html>`;
+    const blob = new Blob([fullDoc], { type: "text/html" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `Carpentry_Report_${safeName}.html`;
+    a.click();
+    URL.revokeObjectURL(url);
+  });
+}
+
+/* =========================
+   GLOBAL CONTROLS & INIT
+========================= */
+function resetEverything() {
+  initState();
+  document.getElementById("studentForm").reset();
+  document.getElementById("stDate").value = new Date().toISOString().split("T")[0];
+  document.getElementById("ppeAlert").className = "alert";
+  document.getElementById("toToolsBtn").disabled = true;
+  document.getElementById("toWorkbenchBtn").disabled = true;
+  document.getElementById("toQuizBtn").disabled = true;
+  document.getElementById("toReportBtn").disabled = true;
+  document.getElementById("assistActionBtn").disabled = false;
+  document.getElementById("safetyWarnBadge").textContent = "Safety Warnings: 0";
+  document.getElementById("quizAlert").className = "alert";
+  document.getElementById("quizBadge").textContent = "4 Questions";
+  document.getElementById("toolDetail").innerHTML = `<h3>Select a tool to inspect</h3><p style="color:var(--muted); font-size:0.92rem;">Inspect all 6 core carpentry tools to unlock the interactive workbench.</p>`;
+  renderPPE();
+  renderTools();
+  renderQuiz();
+  selectTool("plane");
+  updateWorkbenchUI();
+  goStage(0);
+}
+
+initState();
+setupStudentForm();
+renderPPE();
+setupPPEVerification();
+renderTools();
+setupWorkbenchEvents();
+renderQuiz();
+setupQuizSubmit();
+setupReportDownload();
+
+document.getElementById("soundToggle").addEventListener("click", (e) => {
+  state.soundOn = !state.soundOn;
+  e.target.textContent = state.soundOn ? "🔊 Sound: ON" : "🔇 Sound: OFF";
+});
+document.getElementById("resetAllBtn").addEventListener("click", () => {
+  if (confirm("Reset the entire carpentry session and clear entered student details?")) resetEverything();
+});
+</script>
+</body>
+</html>
